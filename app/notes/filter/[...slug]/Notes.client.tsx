@@ -6,10 +6,9 @@ import { fetchNotes } from "@/lib/api/notes";
 import type { NoteTag } from "@/types/note";
 import SearchBox from "@/components/SearchBox/SearchBox";
 import Pagination from "@/components/Pagination/Pagination";
-import Modal from "@/components/Modal/Modal";
-import NoteForm from "@/components/NoteForm/NoteForm";
 import NoteList from "@/components/NoteList/NoteList";
 import css from "./NotesPage.module.css";
+import Link from "next/link";
 
 const PER_PAGE = 12;
 
@@ -22,7 +21,6 @@ export default function NotesClient({ selectedTag, tag }: NotesClientProps) {
   const [page, setPage] = useState(1);
   const [inputValue, setInputValue] = useState("");
   const [search, setSearch] = useState("");
-  const [isModalOpen, setIsModalOpen] = useState(false);
 
   useEffect(() => {
     const timerId = window.setTimeout(() => {
@@ -69,22 +67,12 @@ export default function NotesClient({ selectedTag, tag }: NotesClientProps) {
           />
         )}
 
-        <button
-          type="button"
-          className={css.button}
-          onClick={() => setIsModalOpen(true)}
-        >
-          Create note +
-        </button>
+        <Link className={css.button} href="/notes/action/create">
+         Create note +
+        </Link>
       </div>
 
       <NoteList notes={notes} />
-
-      {isModalOpen && (
-        <Modal onClose={() => setIsModalOpen(false)}>
-          <NoteForm onClose={() => setIsModalOpen(false)} />
-        </Modal>
-      )}
     </>
   );
 }

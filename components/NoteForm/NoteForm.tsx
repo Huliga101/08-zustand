@@ -1,134 +1,103 @@
 "use client";
 
-import { ErrorMessage, Field, Form, Formik, type FormikHelpers } from "formik";
+import { useRouter } from "next/navigation";
+import { FormEvent, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import * as Yup from "yup";
 import { createNote } from "@/lib/api/notes";
 import type { CreateNoteData, NoteTag } from "@/types/note";
 import css from "./NoteForm.module.css";
 
-interface NoteFormProps {
-  onClose: () => void;
-}
-
-interface NoteFormValues {
-  title: string;
-  content: string;
-  tag: NoteTag;
-}
-
 const tags: NoteTag[] = ["Todo", "Work", "Personal", "Meeting", "Shopping"];
 
-const initialValues: NoteFormValues = {
-  title: "",
-  content: "",
-  tag: "Todo",
-};
-
-const validationSchema = Yup.object({
-  title: Yup.string()
-    .min(3, "Title must be at least 3 characters")
-    .max(50, "Title must be at most 50 characters")
-    .required("Title is required"),
-  content: Yup.string().max(500, "Content must be at most 500 characters"),
-  tag: Yup.mixed<NoteTag>()
-    .oneOf(tags, "Choose a valid tag")
-    .required("Tag is required"),
-});
-
-export default function NoteForm({ onClose }: NoteFormProps) {
+export default function NoteForm() {
+  const router = useRouter();
   const queryClient = useQueryClient();
+
+  const [title, setTitle] = useState("");
+  const [content, setContent] = useState("");
+  const [tag, setTag] = useState<NoteTag>("Todo");
 
   const createMutation = useMutation({
     mutationFn: createNote,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["notes"] });
-      onClose();
+      router.back();
     },
   });
 
-  const handleSubmit = (
-    values: NoteFormValues,
-    actions: FormikHelpers<NoteFormValues>,
-  ) => {
-    const newNote: CreateNoteData = {
-      title: values.title.trim(),
-      tag: values.tag,
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    const note: CreateNoteData = {
+      title: title.trim(),
+      tag,
     };
 
-    const trimmedContent = values.content.trim();
+    const trimmedContent = content.trim();
 
     if (trimmedContent) {
-      newNote.content = trimmedContent;
+      note.content = trimmedContent;
     }
 
-    createMutation.mutate(newNote, {
-      onSettled: () => {
-        actions.setSubmitting(false);
-      },
-    });
+    createMutation.mutate(note);
+  };
+
+  const handleCancel = () => {
+    router.back();
   };
 
   return (
-    <Formik
-      initialValues={initialValues}
-      validationSchema={validationSchema}
-      onSubmit={handleSubmit}
-    >
-      {({ isSubmitting }) => (
-        <Form className={css.form}>
-          <h2 className={css.title}>Create note</h2>
+    <form className={css.form} onSubmit={handleSubmit}>
+      <label className={css.label}>
+        Title
+        <input
+          className={css.input}
+          name="title"
+          type="text"
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          required
+          minLength={3}
+          maxLength={50}
+        />
+      </label>
 
-          <label className={css.label}>
-            Title
-            <Field className={css.input} name="title" type="text" />
-            <ErrorMessage
-              className={css.error}
-              name="title"
-              component="span"
-            />
-          </label>
+      <label className={css.label}>
+        Content
+        <textarea
+          className={css.textarea}
+          name="content"
+          value={content}
+          onChange={(event) => setContent(event.target.value)}
+          maxLength={500}
+        />
+      </label>
 
-          <label className={css.label}>
-            Content
-            <Field
-              className={css.textarea}
-              name="content"
-              as="textarea"
-            />
-            <ErrorMessage
-              className={css.error}
-              name="content"
-              component="span"
-            />
-          </label>
+      <label className={css.label}>
+        Tag
+        <select
+          className={css.input}
+          name="tag"
+          value={tag}
+          onChange={(event) => setTag(event.target.value as NoteTag)}
+        >
+          {tags.map((tagName) => (
+            <option key={tagName} value={tagName}>
+              {tagName}
+            </option>
+          ))}
+        </select>
+      </label>
 
-          <label className={css.label}>
-            Tag
-            <Field className={css.input} name="tag" as="select">
-              {tags.map((tagName) => (
-                <option key={tagName} value={tagName}>
-                  {tagName}
-                </option>
-              ))}
-            </Field>
-            <ErrorMessage className={css.error} name="tag" component="span" />
-          </label>
+      <div className={css.actions}>
+        <button type="button" onClick={handleCancel}>
+          Cancel
+        </button>
 
-          <div className={css.actions}>
-            <button type="button" onClick={onClose}>
-              Cancel
-            </button>
-
-            <button
-              type="submit"
-              disabled={isSubmitting || createMutation.isPending}
-            >
-              {createMutation.isPending ? "Creating..." : "Create"}
-            </button>
-          </div>
-        </Form>
-      )}
-    </Formik>
+        <button type="submit" disabled={createMutation.isPending}>
+          {createMutation.isPending ? "Creating..." : "Create"}
+        </button>
+      </div>
+    </form>
   );
 }
