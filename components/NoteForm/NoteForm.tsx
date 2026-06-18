@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { FormEvent, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createNote } from "@/lib/api/notes";
+import { useNoteStore } from "@/lib/store/noteStore";
 import type { CreateNoteData, NoteTag } from "@/types/note";
 import css from "./NoteForm.module.css";
 
@@ -13,33 +13,34 @@ export default function NoteForm() {
   const router = useRouter();
   const queryClient = useQueryClient();
 
-  const [title, setTitle] = useState("");
-  const [content, setContent] = useState("");
-  const [tag, setTag] = useState<NoteTag>("Todo");
+  const draft = useNoteStore((state) => state.draft);
+  const setDraft = useNoteStore((state) => state.setDraft);
+  const clearDraft = useNoteStore((state) => state.clearDraft);
 
   const createMutation = useMutation({
     mutationFn: createNote,
     onSuccess: () => {
+      clearDraft();
       queryClient.invalidateQueries({ queryKey: ["notes"] });
       router.back();
     },
   });
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const createNoteAction = (formData: FormData) => {
+    const title = String(formData.get("title") ?? "").trim();
+    const content = String(formData.get("content") ?? "").trim();
+    const tag = String(formData.get("tag") ?? "Todo") as NoteTag;
 
-    const note: CreateNoteData = {
-      title: title.trim(),
+    const newNote: CreateNoteData = {
+      title,
       tag,
     };
 
-    const trimmedContent = content.trim();
-
-    if (trimmedContent) {
-      note.content = trimmedContent;
+    if (content) {
+      newNote.content = content;
     }
 
-    createMutation.mutate(note);
+    createMutation.mutate(newNote);
   };
 
   const handleCancel = () => {
@@ -47,15 +48,15 @@ export default function NoteForm() {
   };
 
   return (
-    <form className={css.form} onSubmit={handleSubmit}>
+    <form className={css.form}>
       <label className={css.label}>
         Title
         <input
           className={css.input}
           name="title"
           type="text"
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
+          value={draft.title}
+          onChange={(event) => setDraft({ title: event.target.value })}
           required
           minLength={3}
           maxLength={50}
@@ -67,8 +68,8 @@ export default function NoteForm() {
         <textarea
           className={css.textarea}
           name="content"
-          value={content}
-          onChange={(event) => setContent(event.target.value)}
+          value={draft.content}
+          onChange={(event) => setDraft({ content: event.target.value })}
           maxLength={500}
         />
       </label>
@@ -78,8 +79,10 @@ export default function NoteForm() {
         <select
           className={css.input}
           name="tag"
-          value={tag}
-          onChange={(event) => setTag(event.target.value as NoteTag)}
+          value={draft.tag}
+          onChange={(event) =>
+            setDraft({ tag: event.target.value as NoteTag })
+          }
         >
           {tags.map((tagName) => (
             <option key={tagName} value={tagName}>
@@ -94,7 +97,11 @@ export default function NoteForm() {
           Cancel
         </button>
 
-        <button type="submit" disabled={createMutation.isPending}>
+        <button
+          type="submit"
+          formAction={createNoteAction}
+          disabled={createMutation.isPending}
+        >
           {createMutation.isPending ? "Creating..." : "Create"}
         </button>
       </div>
